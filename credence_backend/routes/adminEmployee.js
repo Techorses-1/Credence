@@ -328,6 +328,29 @@ router.put("/update/:employeeId", auth, async (req, res) => {
             adminId: req.user.adminId
         });
 
+        // ===== NEW: CHECK IF EMAIL IS ALREADY TAKEN BY ANOTHER EMPLOYEE =====
+        if (email && email !== employee.email) {
+            const emailTaken = await Employee.findOne({
+                email: email,
+                employeeId: { $ne: employeeId } // exclude the current employee
+            });
+
+            if (emailTaken) {
+                logToConsole("WARN", "UPDATE_EMPLOYEE_EMAIL_TAKEN", {
+                    email,
+                    employeeId,
+                    existingEmployeeId: emailTaken.employeeId,
+                    existingMode: emailTaken.mode,
+                    adminId: req.user.adminId
+                });
+
+                return res.status(409).json({
+                    message: `This email "${email}" is already used by another employee. Please use a different email.`
+                });
+            }
+        }
+        // ===== END EMAIL PRE-CHECK =====
+
         let passwordChanged = false;
         const oldEmail = employee.email;
 
@@ -418,6 +441,14 @@ router.put("/update/:employeeId", auth, async (req, res) => {
             employeeId: req.params.employeeId,
             requestBody: req.body
         });
+
+        // ===== NEW: HANDLE MONGO DUPLICATE KEY (E11000) =====
+        if (error.code === 11000 || error.message?.includes("E11000")) {
+            return res.status(409).json({
+                message: "This email is already used by another employee. Please use a different email."
+            });
+        }
+        // ===== END E11000 HANDLE =====
 
         res.status(500).json({
             message: "Error updating employee",

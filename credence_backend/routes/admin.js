@@ -648,7 +648,6 @@ router.get("/clients/:clientId", auth, async (req, res) => {
 
     let clientData = client.toObject();
 
-    console.log("🔍 DEBUG: Original client data documents:", clientData.documents ? Object.keys(clientData.documents) : "No documents");
 
     // ===== GET NEW COLLECTION DATA =====
     const newDoc = await ClientMonthlyData.findOne({ clientId });
@@ -691,14 +690,12 @@ router.get("/clients/:clientId", auth, async (req, res) => {
         monthDataCopy.month = monthData.month;
 
         mergedDocuments[yearKey][monthKey] = monthDataCopy;
-        console.log(`🔍 DEBUG: Merged NEW month ${yearKey}-${monthKey} from new collection`);
       }
     }
 
     // Step 3: Replace clientData.documents with merged data
     clientData.documents = mergedDocuments;
 
-    console.log("🔍 DEBUG: After merge - years found:", Object.keys(mergedDocuments).length);
 
     // Rest of the function for employee name fetching etc.
     const employeeIds = new Set();
@@ -721,7 +718,6 @@ router.get("/clients/:clientId", auth, async (req, res) => {
         for (const monthKey in yearData) {
           const monthData = yearData[monthKey];
 
-          console.log(`🔍 DEBUG: Processing ${yearKey}-${monthKey}:`, monthData ? "Has data" : "No data");
 
           ['sales', 'purchase', 'bank'].forEach(category => {
             if (monthData[category]) {
@@ -760,7 +756,6 @@ router.get("/clients/:clientId", auth, async (req, res) => {
       }
     }
 
-    console.log("🔍 DEBUG: Found employeeIds from notes:", Array.from(employeeIds));
 
     const employeeIdArray = Array.from(employeeIds);
     let employeeMap = new Map();
@@ -773,7 +768,6 @@ router.get("/clients/:clientId", auth, async (req, res) => {
           { employeeId: 1, name: 1, phone: 1 }
         );
 
-        console.log("🔍 DEBUG: Fetched employees for notes:", employees.map(e => ({ id: e.employeeId, name: e.name })));
 
         employees.forEach(emp => {
           employeeMap.set(emp.employeeId, {
@@ -859,10 +853,8 @@ router.get("/clients/:clientId", auth, async (req, res) => {
       }
     }
 
-    console.log("🔍 DEBUG: Processing employee assignments...");
 
     const allAssignments = clientData.employeeAssignments || [];
-    console.log("🔍 DEBUG: Total assignments found:", allAssignments.length);
 
     if (allAssignments.length > 0) {
       const assignmentEmployeeIds = allAssignments
@@ -871,7 +863,6 @@ router.get("/clients/:clientId", auth, async (req, res) => {
 
       const uniqueEmployeeIds = [...new Set(assignmentEmployeeIds)];
 
-      console.log("🔍 DEBUG: Unique employeeIds from assignments:", uniqueEmployeeIds);
 
       if (uniqueEmployeeIds.length > 0) {
         try {
@@ -881,7 +872,6 @@ router.get("/clients/:clientId", auth, async (req, res) => {
             { employeeId: 1, name: 1, phone: 1 }
           );
 
-          console.log("🔍 DEBUG: Fetched assignment employees:", assignmentEmployees.map(e => ({ id: e.employeeId, name: e.name })));
 
           const assignmentEmployeeMap = new Map();
           assignmentEmployees.forEach(emp => {
@@ -904,13 +894,7 @@ router.get("/clients/:clientId", auth, async (req, res) => {
               };
             });
 
-          console.log("🔍 DEBUG: Enriched assignments:", clientData.employeeAssignments.map(a => ({
-            year: a.year,
-            month: a.month,
-            task: a.task,
-            employeeName: a.employeeName,
-            accountingDone: a.accountingDone
-          })));
+
 
         } catch (empError) {
           logToConsole("WARN", "ASSIGNMENT_EMPLOYEE_FETCH_ERROR", {
@@ -925,7 +909,6 @@ router.get("/clients/:clientId", auth, async (req, res) => {
       clientData.employeeAssignments = [];
     }
 
-    console.log("🔍 DEBUG: Organizing assignments by month...");
 
     const assignmentsByMonth = {};
 
@@ -948,7 +931,6 @@ router.get("/clients/:clientId", auth, async (req, res) => {
       });
     });
 
-    console.log("🔍 DEBUG: Assignments by month:", assignmentsByMonth);
 
     logToConsole("SUCCESS", "CLIENT_DATA_WITH_MULTIPLE_EMPLOYEE_ASSIGNMENTS", {
       clientId,
