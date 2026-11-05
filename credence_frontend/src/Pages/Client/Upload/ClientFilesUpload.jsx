@@ -2176,7 +2176,7 @@ const ClientFilesUpload = () => {
                             <FaGoogleDrive size={20} />
                         </button>
 
-                        {showLockButton && (
+                        {/* {showLockButton && (
                             <button
                                 className="btn-lock-category"
                                 onClick={() => lockCategoryOnly(type, null)}
@@ -2185,7 +2185,7 @@ const ClientFilesUpload = () => {
                             >
                                 <FiLock size={16} /> Lock Category
                             </button>
-                        )}
+                        )} */}
                     </div>
                     <span className="file-input-hint">(Multiple files allowed)</span>
 
@@ -2316,7 +2316,7 @@ const ClientFilesUpload = () => {
                             <FaGoogleDrive size={20} />
                         </button>
 
-                        {showLockButton && (
+                        {/* {showLockButton && (
                             <button
                                 className="btn-lock-category"
                                 onClick={() => {
@@ -2328,7 +2328,7 @@ const ClientFilesUpload = () => {
                             >
                                 <FiLock size={16} /> Lock Category
                             </button>
-                        )}
+                        )} */}
                     </div>
                     <span className="file-input-hint">(Multiple files allowed)</span>
 
