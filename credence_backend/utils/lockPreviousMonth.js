@@ -207,60 +207,87 @@ const calculateMonthActiveStatus = (client, targetYear, targetMonth) => {
 };
 
 // ===============================
-// UPDATED: GET OR CREATE MONTH DATA (CHECKS BOTH COLLECTIONS)
+// FIXED: GET OR CREATE MONTH DATA
+// - Month exists in NEW  -> use it (lock in NEW)
+// - Month exists in OLD  -> use it as it is (lock in OLD) - old data is NOT moved or changed
+// - Month exists nowhere -> CREATE IN NEW (previously this created in OLD)
 // ===============================
 const getOrCreateMonthDataInBoth = async (client, year, month) => {
     const targetYear = parseInt(year);
     const targetMonth = parseInt(month);
-    let monthData = null;
-    let source = null;
 
-    // ===== 1. FIRST: Check NEW ClientMonthlyData collection =====
+    // ===== 1. Check NEW ClientMonthlyData collection =====
+    let newDoc = null;
     try {
-        const newDoc = await ClientMonthlyData.findOne({ clientId: client.clientId });
+        newDoc = await ClientMonthlyData.findOne({ clientId: client.clientId });
         if (newDoc && newDoc.months) {
-            const foundMonthIndex = newDoc.months.findIndex(m => m.year === targetYear && m.month === targetMonth);
+            const foundMonthIndex = newDoc.months.findIndex(
+                m => m.year === targetYear && m.month === targetMonth
+            );
             if (foundMonthIndex !== -1) {
-                monthData = newDoc.months[foundMonthIndex];
-                source = 'new';
-                return { monthData, source, newDoc, monthIndex: foundMonthIndex };
+                return {
+                    monthData: newDoc.months[foundMonthIndex],
+                    source: 'new',
+                    newDoc,
+                    monthIndex: foundMonthIndex
+                };
             }
         }
     } catch (err) {
         logToConsole("WARN", "ERROR_CHECKING_NEW_COLLECTION_FOR_LOCK", { error: err.message, clientId: client.clientId });
+        // Do not continue: if the read failed we must not create a duplicate month.
+        // The main loop catches this per client and skips just that client.
+        throw err;
     }
 
-    // ===== 2. SECOND: Check OLD client.documents =====
+    // ===== 2. Check OLD client.documents (READ ONLY - nothing is created or changed here) =====
     const y = String(targetYear);
     const m = String(targetMonth);
 
-    if (!client.documents.has(y)) {
-        client.documents.set(y, new Map());
+    if (client.documents && client.documents.has(y) && client.documents.get(y).has(m)) {
+        return {
+            monthData: client.documents.get(y).get(m),
+            source: 'old',
+            client,
+            yearKey: y,
+            monthKey: m
+        };
     }
 
-    if (!client.documents.get(y).has(m)) {
-        const monthActiveStatus = calculateMonthActiveStatus(client, targetYear, targetMonth);
-
-        client.documents.get(y).set(m, {
-            sales: { files: [], categoryNotes: [], isLocked: false, wasLockedOnce: false },
-            purchase: { files: [], categoryNotes: [], isLocked: false, wasLockedOnce: false },
-            bank: { files: [], categoryNotes: [], isLocked: false, wasLockedOnce: false },
-            other: [],
-            isLocked: false,
-            wasLockedOnce: false,
-            monthNotes: [],
-            accountingDone: false,
-            monthActiveStatus: monthActiveStatus,
-            lockedAt: null,
-            lockedBy: null,
-            autoLockDate: null
+    // ===== 3. Not found anywhere: CREATE IN NEW =====
+    if (!newDoc) {
+        newDoc = new ClientMonthlyData({
+            clientId: client.clientId,
+            clientName: client.name || '',
+            clientEmail: client.email || '',
+            months: []
         });
     }
 
-    monthData = client.documents.get(y).get(m);
-    source = 'old';
+    newDoc.months.push({
+        year: targetYear,
+        month: targetMonth,
+        sales: { files: [], categoryNotes: [], isLocked: false, wasLockedOnce: false },
+        purchase: { files: [], categoryNotes: [], isLocked: false, wasLockedOnce: false },
+        bank: { files: [], categoryNotes: [], isLocked: false, wasLockedOnce: false },
+        other: [],
+        isLocked: false,
+        wasLockedOnce: false,
+        monthNotes: [],
+        accountingDone: false,
+        monthActiveStatus: calculateMonthActiveStatus(client, targetYear, targetMonth),
+        paymentStatus: 'pending',
+        paymentHistory: []
+    });
 
-    return { monthData, source, client, yearKey: y, monthKey: m };
+    const monthIndex = newDoc.months.length - 1;
+
+    return {
+        monthData: newDoc.months[monthIndex],
+        source: 'new',
+        newDoc,
+        monthIndex
+    };
 };
 
 // ===============================
